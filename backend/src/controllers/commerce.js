@@ -1,0 +1,2 @@
+export function totals(items,coupon){const subtotal=items.reduce((s,i)=>s+i.price*i.quantity,0); const discount=coupon?.active?Math.round(subtotal*Math.min(50,Math.max(0,Number(coupon.value)||0))/100):0; const delivery=subtotal-discount>=499?0:49;return {subtotal,discount,delivery,total:subtotal-discount+delivery};}
+export const transitions={placed:['processing','cancelled'],processing:['shipped','cancelled'],shipped:['delivered'],delivered:[],cancelled:[]};

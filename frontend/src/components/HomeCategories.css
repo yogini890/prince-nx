@@ -1,0 +1,103 @@
+.category-section {
+  scroll-margin-top: 20px;
+}
+
+.home-category-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(12px, 1.5vw, 24px);
+}
+
+.home-category-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--white);
+  color: var(--navy);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--navy) 6%, transparent);
+}
+
+.home-category-photo {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--cream);
+}
+
+.home-category-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.home-category-card h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 8px;
+  margin: 0;
+  padding: 14px clamp(10px, 1vw, 16px);
+  font-size: clamp(13px, 1.05vw, 16px);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.home-category-card h3 svg {
+  flex: none;
+}
+
+@media (max-width: 1100px) {
+  .home-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 650px) {
+  .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.category-section.reveal-once {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-category-card {
+    transition: translate 350ms ease, box-shadow 350ms ease;
+  }
+
+  .home-category-photo img,
+  .home-category-card h3 svg {
+    transition: transform 400ms ease;
+  }
+
+  .category-section.reveal-once .home-category-card:not(:focus-visible) {
+    animation: category-photo-enter 450ms ease-out backwards;
+    animation-delay: calc(var(--category-index) * 55ms);
+  }
+
+  .home-category-card:focus-visible {
+    translate: 0 -4px;
+    box-shadow: var(--shadow);
+  }
+
+  .home-category-card:focus-visible img { transform: scale(1.05); }
+  .home-category-card:focus-visible h3 svg { transform: translate(2px, -2px); }
+
+  @media (hover: hover) {
+    .home-category-card:hover {
+      translate: 0 -4px;
+      box-shadow: var(--shadow);
+    }
+
+    .home-category-card:hover img { transform: scale(1.05); }
+    .home-category-card:hover h3 svg { transform: translate(2px, -2px); }
+  }
+}
+
+@keyframes category-photo-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}

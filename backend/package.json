@@ -1,0 +1,32 @@
+{
+  "name": "prince-nx-backend",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "dev:demo": "node src/server.js --demo",
+    "start": "node src/server.js",
+    "seed": "node src/seed/index.js",
+    "test": "node --test test/*.test.js",
+    "demo:db": "node src/config/demo-db.js",
+    "check:assets": "node scripts/check-assets.js",
+    "db:prepare": "node scripts/prepare-database.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.15.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.1.4",
+    "supertest": "^7.1.1"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

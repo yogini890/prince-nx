@@ -1,0 +1,40 @@
+/* Scoped stationery motion. No timers, canvas, animation libraries or overlays. */
+.nx-animation-strip{height:98px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #bfa56926;background:transparent}
+.nx-animation{position:relative;width:220px;height:90px;flex:none;--nx-write-time:3.6s}
+.nx-animation>svg{display:block;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.nx-animation .nx-replay{position:absolute;right:-25px;bottom:8px;width:25px;height:25px;padding:5px;border:1px solid #b79b5c66;border-radius:50%;color:#98742e;background:transparent;gap:0}
+.nx-animation .nx-replay:hover{background:#b79b5c18;color:#73561d}
+.nx-animation .nx-replay:focus-visible{outline:2px solid #a17d37;outline-offset:3px}
+.nx-ink-reveal{width:160px;animation:nx-reveal var(--nx-write-time) linear both}
+.nx-writer-travel{transform:translate(180px,58px);animation:nx-travel var(--nx-write-time) linear both}
+.nx-writing-touch{animation:nx-touch var(--nx-write-time) linear both}
+@keyframes nx-reveal{0%{width:0}85%,100%{width:160px}}
+@keyframes nx-travel{0%{transform:translate(20px,58px)}85%{transform:translate(180px,58px)}100%{transform:translate(180px,53px)}}
+@keyframes nx-touch{0%,10%,20%,30%,40%,50%,60%,70%,80%,85%{transform:translateY(0) rotate(0deg)}5%,15%,25%,35%,45%,55%,65%,75%{transform:translateY(2px) rotate(2deg)}100%{transform:translateY(0) rotate(-8deg)}}
+.nx-book-body{transform:scaleX(.06);animation:nx-book-open 4.8s ease-in-out both}
+.nx-book-cover{transform:scaleX(1);animation:nx-cover-open 4.8s ease-in-out both}
+.nx-book-page{transform-origin:0 0;transform:scaleX(1);animation:nx-page-turn 4.8s ease-in-out both}
+.nx-book-page-1{animation-name:nx-page-turn-two}.nx-book-page-2{animation-name:nx-page-turn-three}
+@keyframes nx-book-open{0%,100%{transform:scaleX(.06)}20%,78%{transform:scaleX(1)}}
+@keyframes nx-cover-open{0%,100%{transform:scaleX(1)}20%,78%{transform:scaleX(-1)}}
+@keyframes nx-page-turn{0%,24%{transform:scaleX(1)}39%,79%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+@keyframes nx-page-turn-two{0%,38%{transform:scaleX(1)}53%,79%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+@keyframes nx-page-turn-three{0%,52%{transform:scaleX(1)}67%,79%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+.nx-sharpen-pencil{transform:translate(-20px,0);animation:nx-insert 4.8s ease-in-out both}
+.nx-pencil-roll{animation:nx-roll 4.8s ease-in-out both}
+.nx-shaving{opacity:1;transform:translate(145px,75px);animation:nx-shavings 4.8s linear both;--sx:143px;--ex:145px;--rot:30deg}
+.nx-shaving-1{--sx:151px;--ex:161px;--rot:-25deg;animation-name:nx-shavings-two}
+.nx-shaving-2{--sx:140px;--ex:130px;--rot:70deg;animation-name:nx-shavings-three}
+.nx-shaving-3{--sx:149px;--ex:173px;--rot:15deg;animation-name:nx-shavings-four}
+@keyframes nx-insert{0%{transform:translate(-20px,0)}24%,70%{transform:translate(16px,0)}100%{transform:translate(-20px,0)}}
+@keyframes nx-roll{0%,24%,70%,100%{transform:scaleY(1)}32%,48%,64%{transform:scaleY(.68)}40%,56%{transform:scaleY(1)}}
+@keyframes nx-shavings{0%,30%{opacity:0;transform:translate(var(--sx),45px) rotate(0)}32%{opacity:1}55%,100%{opacity:1;transform:translate(var(--ex),75px) rotate(var(--rot))}}
+@keyframes nx-shavings-two{0%,39%{opacity:0;transform:translate(var(--sx),45px) rotate(0)}41%{opacity:1}64%,100%{opacity:1;transform:translate(var(--ex),76px) rotate(var(--rot))}}
+@keyframes nx-shavings-three{0%,48%{opacity:0;transform:translate(var(--sx),45px) rotate(0)}50%{opacity:1}73%,100%{opacity:1;transform:translate(var(--ex),74px) rotate(var(--rot))}}
+@keyframes nx-shavings-four{0%,57%{opacity:0;transform:translate(var(--sx),45px) rotate(0)}59%{opacity:1}82%,100%{opacity:1;transform:translate(var(--ex),75px) rotate(var(--rot))}}
+@media(max-width:650px){.nx-animation-strip{height:82px}.nx-animation{width:176px;height:72px}.nx-animation .nx-replay{right:-27px;bottom:5px}}
+@media(prefers-reduced-motion:reduce){.nx-animation *{animation:none!important}.nx-ink-reveal{width:160px}.nx-writer-travel{transform:translate(180px,53px)}.nx-writing-touch{transform:rotate(-8deg)}.nx-shaving{transform:translate(var(--ex),75px) rotate(var(--rot))}}
+.nx-sharpen-wood{animation:nx-tip-wood 4.8s linear both}.nx-sharpen-lead{animation:nx-tip-lead 4.8s linear both}
+@keyframes nx-tip-wood{0%,25%{d:path('M8 -3 13 -5 13 5 8 3Z')}70%,100%{d:path('M0 0 13 -5 13 5 0 0Z')}}
+@keyframes nx-tip-lead{0%,25%{d:path('M8 -2 10 -2 10 2 8 2Z')}70%,100%{d:path('M0 0 4 -1.6 4 1.6 0 0Z')}}
+

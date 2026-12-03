@@ -1,0 +1,22 @@
+.collection-feedback { margin-bottom: 1rem; }
+.collection-feedback p { overflow-wrap: anywhere; }
+.collection-feedback button { margin-top: 0.5rem; }
+.collection-loading { margin: 0 0 0.75rem; }
+.collection-skeleton { padding-bottom: 1rem; }
+.collection-skeleton div, .collection-skeleton span {
+  display: block;
+  background: #e8e5eb;
+  animation: collection-pulse 1.5s ease-in-out infinite alternate;
+}
+.collection-skeleton div { aspect-ratio: 1; }
+.collection-skeleton span { margin: 0.8rem 1rem; height: 0.8rem; width: 65%; border-radius: 0.25rem; }
+.collection-skeleton span:last-child { width: 38%; }
+@keyframes collection-pulse { to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .collection-skeleton div, .collection-skeleton span { animation: none; }
+}
+.collection-section .product .quick-add,
+.collection-section .product .heart:not(.selected) {
+  opacity: 1;
+  transform: none;
+}

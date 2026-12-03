@@ -1,0 +1,33 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+# Local secrets (examples are intentionally included)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# Local databases, exports, backups and caches
+.demo-mongo/
+dump/
+backups/
+*.archive
+*.archive.gz
+*.bson
+*.bson.gz
+*.mongo.gz
+.vite/
+# QA screenshots outside the shipped public asset tree
+/*-preview.png
+.DS_Store
+Thumbs.db
+# Local credential/tool configuration
+.aws/
+.codex/
+.agents/
+.deployment-git-backups/
