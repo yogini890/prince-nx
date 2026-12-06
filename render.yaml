@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://render.com/schema/render.yaml.json
-# Paths are relative to the project Git repository root (prince-nx).
+# Deploy from the prince-nx Git repository root. No database service or URI.
 services:
   - type: web
     name: prince-nx-api
@@ -14,14 +14,20 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
-      - key: MONGODB_URI
-        sync: false
+      - key: DEMO_MODE
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: CLIENT_ORIGIN
         sync: false
-      - key: ALLOW_DEMO_SEED
-        value: "false"
+      - key: DEMO_ADMIN_EMAIL
+        value: admin@princenx.demo
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_CUSTOMER_EMAIL
+        value: customer@princenx.demo
+      - key: DEMO_CUSTOMER_PASSWORD
+        generateValue: true
   - type: web
     name: prince-nx-web
     runtime: static
@@ -43,4 +49,3 @@ services:
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
-

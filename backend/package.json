@@ -6,10 +6,11 @@
     "dev:demo": "node src/server.js --demo",
     "start": "node src/server.js",
     "seed": "node src/seed/index.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/environment.test.js test/memory-demo.test.js test/server.test.js",
     "demo:db": "node src/config/demo-db.js",
     "check:assets": "node scripts/check-assets.js",
-    "db:prepare": "node scripts/prepare-database.js"
+    "db:prepare": "node scripts/prepare-database.js",
+    "test:mongodb": "node --import ./test/mongo-mode.js --test test/commerce.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

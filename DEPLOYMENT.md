@@ -1,193 +1,139 @@
-# Deploy PRINCE NX on Render + MongoDB Atlas
+# Deploy PRINCE NX on Render without a database
 
-This prepares the existing React/Vite frontend as a Render Static Site and Express backend as a Render Free Web Service. MongoDB Atlas stores all durable application data. No payment gateway is connected: UPI/Card outcomes remain simulated and COD remains pending.
+The React/Vite frontend runs as a Render Static Site and the Express backend runs as a Render Free Web Service. Set `DEMO_MODE=true` on the backend. It keeps products, categories, hashed demo users, carts, wishlists and orders in JavaScript memory. No MongoDB URI, Atlas account, database service, binary download, disk or payment gateway is used by the deployed demo.
 
-## Repository layout and prerequisites
+**All runtime changes reset when the backend restarts, redeploys, crashes or resumes after a free-tier shutdown.** Product/admin edits, registrations, saved addresses, wishlist entries, carts and orders last only for the current process. The original 30-product catalogue, six categories, brands, demo users and WELCOME10 coupon reload on every startup. Visitors share one demonstration store; use fictitious data and sign in again after a reset.
 
-The application has its own Git repository at `Stationay/prince-nx`, containing `render.yaml`, `frontend/` and `backend/`. Run all repository-root commands in that **prince-nx** directory. The enclosing Stationay workspace also has a Git repository; do not add prince-nx to that outer repository as an embedded Git link. Push the existing application repository itself. The Blueprint rootDir values are `frontend` and `backend`.
+## Repository and GitHub
 
-You need GitHub and Render accounts, a MongoDB Atlas project/cluster/database user, Node.js 22, and permission to connect Render to the chosen GitHub repository. No account credentials are supplied in this repository. This change prepares deployment; it does not create accounts, push code, migrate your database or launch hosted services.
+The application Git root is `Stationay/prince-nx`, containing `render.yaml`, `frontend/` and `backend/`. Run commands from this application folder, not the enclosing Stationay workspace repository. Do not restore `.deployment-git-backups/frontend.git` into frontend: its empty nested repository and placeholder remote were preserved there during earlier deployment preparation. That ignored backup does not belong in GitHub.
 
-## 1. Create the Atlas demo database
-
-1. In Atlas, create a Free cluster if your account/region offers it. Choose a region near the Render backend. Use a dedicated `prince-nx` demo database, separate from unrelated data.
-2. Under Database Access, create a database user with `readWrite` access to that database. Save its password privately. This is a database user, not your Atlas account login.
-3. Under Network Access, temporarily allow your current public IP for migration/seeding. Later add **all** outbound CIDR ranges from the Render backend's **Connect → Outbound** tab. Use those ranges instead of opening Atlas to every address. If the initial backend deployment fails before these ranges are added, add them and redeploy.
-4. From Connect → Drivers, copy the Node.js connection string. Include the database name and URL-encode reserved characters in its username/password:
-
-   `mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/prince-nx?retryWrites=true&w=majority`
-
-   Keep this full URI private. Atlas TLS is enabled by the SRV connection. Do not disable certificate verification.
-
-## 2. Preserve the current database (recommended if it has edits or orders)
-
-Seeding recreates missing sample products; it cannot transfer existing IDs, owner edits, users, carts, passwords or orders. To retain those, migrate the existing database **before** running the seed.
-
-Install the official MongoDB Database Tools. Keep the local MongoDB service or `npm run demo:db` running while exporting. For an empty Atlas target, in PowerShell:
-
-```powershell
-# From the repository root. Enter URIs through masked prompts, not command history.
-$sourceUri = Read-Host 'Existing MongoDB URI, including database name' -MaskInput
-$atlasUri = Read-Host 'Atlas URI, including the same database name' -MaskInput
-New-Item -ItemType Directory -Force .\backups | Out-Null
-mongodump --uri="$sourceUri" --archive=".\backups\prince-nx.archive.gz" --gzip
-if ($LASTEXITCODE -ne 0) { throw 'Export failed; do not continue' }
-mongorestore --uri="$atlasUri" --archive=".\backups\prince-nx.archive.gz" --gzip --nsInclude="prince-nx.*" --stopOnError
-if ($LASTEXITCODE -ne 0) { throw 'Restore failed; inspect errors before continuing' }
-Remove-Variable sourceUri,atlasUri
-```
-
-`Read-Host -MaskInput` requires PowerShell 7.1+. On Windows PowerShell 5.1, use a private local configuration file/credential-aware DB tool instead of putting a URI in shell history. The Database Tools still receive the URI as a process argument; use a trusted local computer and close the session afterwards.
-
-The archive contains private account/order data and stays ignored by Git. Use the actual source database name in `--nsInclude` if it differs. If the target database name differs, add matching `--nsFrom="SOURCE.*" --nsTo="TARGET.*"` rules. Do not add `--drop`. Restore into an empty target: if Atlas already contains records, back it up and review conflicts instead of restoring blindly. `--stopOnError` stops at a duplicate/conflict; it does not roll back prior inserts. BSON restore preserves ObjectIds, references, password hashes, prices and image URLs. No local database files should be copied into Render.
-
-Known local credentials remain valid if you migrate their user records. Before exposing the migrated database through the hosted API, replace the known local demo credentials through your trusted database administration workflow. Creating another admin/customer account does not invalidate the original known credentials. The seed never changes an existing account's password or role.
-
-## 3. Prepare indexes, seed and verify Atlas from your computer
-
-From the repository root:
-
-```powershell
-cd backend
-npm ci
-# Process-level variables override .env. Values apply only to this terminal session.
-$env:MONGODB_URI = Read-Host 'Atlas URI' -MaskInput
-$env:NODE_ENV = 'production'
-npm run db:prepare
-if ($LASTEXITCODE -ne 0) { throw 'Index setup failed' }
-```
-
-Index setup is idempotent and creates declared indexes without dropping any. If it reports duplicate user emails or checkout keys, resolve the conflicting source data deliberately before continuing.
-
-To seed missing sample records (also safe after a migration):
-
-```powershell
-$env:ALLOW_DEMO_SEED = 'true'
-$env:DEMO_ADMIN_EMAIL = Read-Host 'Private demo admin email'
-$env:DEMO_ADMIN_PASSWORD = Read-Host 'Private demo admin password (12-72 characters)' -MaskInput
-$env:DEMO_CUSTOMER_EMAIL = Read-Host 'Demo customer email'
-$env:DEMO_CUSTOMER_PASSWORD = Read-Host 'Demo customer password (12-72 characters)' -MaskInput
-npm run seed
-if ($LASTEXITCODE -ne 0) { throw 'Seed failed; inspect configuration/data conflicts' }
-$env:ALLOW_DEMO_SEED = 'false'
-node scripts/check-assets.js --database --remote
-Remove-Item Env:MONGODB_URI,Env:DEMO_ADMIN_EMAIL,Env:DEMO_ADMIN_PASSWORD,Env:DEMO_CUSTOMER_EMAIL,Env:DEMO_CUSTOMER_PASSWORD
-Remove-Item Env:ALLOW_DEMO_SEED,Env:NODE_ENV
-```
-
-Use distinct admin/customer email addresses. Existing account credentials and roles remain unchanged; the supplied password is used only for an account that does not already exist. The original known local password is refused for production seeding. The seed inserts missing products by name/category and settings by kind/name, including the existing 30-product catalogue and WELCOME10 coupon. It preserves existing IDs, edited prices, stock, archived state, image references, settings, accounts and orders. Run it serially, not concurrently. Duplicate matching products already in your database are left untouched for owner review. No seed command runs during build/start or every deploy.
-
-If you only want a fresh sample catalogue and have no data to migrate, skip step 2 and seed the empty Atlas database here. For the local-only demo helpers, use NODE_ENV=development and ALLOW_DEMO_SEED=true. These helpers are never used on Render.
-
-`node scripts/check-assets.js --database --remote` is a local deployment check; it needs both frontend/public and backend in the checkout. It verifies preserved database image references against local assets and fetches external HTTPS images. Fix any unavailable owner-provided images before sharing the site. Do not rewrite valid existing URLs just to match the seed.
-
-## 4. Put the project on GitHub
-
-From the existing application Git root (`Stationay/prince-nx`):
+1. Create an empty GitHub repository for the complete application.
+2. From the `prince-nx` folder:
 
 ```powershell
 git status --short
 git add .gitignore render.yaml DEPLOYMENT.md README.md backend frontend
 git diff --cached --name-only
-# Confirm .env, .demo-mongo, node_modules, dist and backups are absent.
-git commit -m "Prepare Prince NX client demo for Render"
-```
-
-Create an empty GitHub repository. Add its real URL and push your current branch:
-
-```powershell
+# Confirm there are no actual .env files, database files, node_modules or dist.
+git commit -m "Prepare database-free Prince NX demo for Render"
 git remote add origin https://github.com/YOUR-ACCOUNT/YOUR-REPOSITORY.git
-git branch --show-current
 git push -u origin HEAD
 ```
 
-If origin already exists, inspect `git remote -v` and use that repository instead of adding another remote. Do not force-push. Both package-lock.json files, public images, SVGs, source CSS and .env.example files belong in Git. Both node_modules directories, actual .env variants, dumps, credentials and build output are ignored. Historical secrets already committed elsewhere require separate removal/rotation; .gitignore is not a history scrubber.
+If origin already exists, inspect it privately and use the correct repository rather than adding another or force-pushing. Both lockfiles, all public images and .env.example belong in Git. Actual credentials, local databases, Git metadata backups, dependencies and build output stay ignored.
 
-## 5. Deploy the Render Blueprint
+## Deploy with the Blueprint
 
-1. Open Render → New → Blueprint. Connect the GitHub repository and branch. Use the repository-root `render.yaml` Blueprint path.
-2. Review the two services. The backend is `prince-nx-api` with **Free** compute; the frontend is `prince-nx-web` with **Static** runtime. Names must be unique to your workspace; rename in YAML if needed. There is no paid database, disk, worker, cron or pre-deploy command.
-3. Render asks for variables marked `sync: false`. Supply MONGODB_URI, CLIENT_ORIGIN and VITE_API_URL using your actual intended service URLs. The examples below are illustrative; Render may assign different hostnames. If the final URLs are not known yet, use your intended public HTTPS URLs for the first sync, then correct them immediately in the two services' Environment tabs once Render displays the assigned URLs. Deployment may need one corrective redeploy. No placeholder hostname is guaranteed to belong to you.
-4. The Blueprint generates JWT_SECRET once. Retain it across redeploys. Changing it signs out existing sessions. Do not copy the secret into the frontend.
-5. Add the backend's outbound ranges to Atlas as described in step 1. Retry the backend deployment if its first database connection failed.
-6. Confirm backend `https://ACTUAL-API.onrender.com/api/health` returns HTTP 200 and `{"status":"ok","database":"connected"}`.
-7. Set backend CLIENT_ORIGIN to the **actual frontend origin**, e.g. `https://ACTUAL-WEB.onrender.com`. No path or trailing slash. Set frontend VITE_API_URL to the **actual backend API base**, e.g. `https://ACTUAL-API.onrender.com/api`. Save/deploy the backend and **rebuild** the frontend after URL changes. Vite embeds these values at build time.
-8. Once both are live, follow the smoke test below. Repeat CLIENT_ORIGIN/VITE_API_URL changes if you add a custom domain. Do not enable wildcard CORS for preview deployments; explicitly list permitted origins.
+1. In Render, choose **New → Blueprint**, connect the GitHub repository and branch, and select `render.yaml` at its root.
+2. Review the backend `prince-nx-api`: Node runtime, **Free** plan, root `backend`, build `npm ci --omit=dev`, start `npm start`, health `/api/health`.
+3. Review the frontend `prince-nx-web`: **Static** runtime, root `frontend`, build `npm ci --include=dev && npm run build`, publish `dist`. Static sites have no start command or compute-plan selection. Both use Node 22.
+4. Fill the two prompted variables:
+   - Backend `CLIENT_ORIGIN`: the exact frontend HTTPS origin, for example `https://YOUR-WEB.onrender.com`. No trailing slash, path or wildcard.
+   - Frontend `VITE_API_URL`: the backend's public HTTPS URL ending in `/api`, for example `https://YOUR-API.onrender.com/api`.
+5. The Blueprint generates `JWT_SECRET`, `DEMO_ADMIN_PASSWORD` and `DEMO_CUSTOMER_PASSWORD`. Read the generated account passwords privately in the backend's Environment settings for your presentation. It supplies `admin@princenx.demo` and `customer@princenx.demo` as the demo emails. Do not publish passwords or put them in frontend variables.
+6. If final service URLs are not available until creation, supply the intended HTTPS URLs for the first sync, then correct both Environment settings to the URLs Render actually assigns. Redeploy the backend and **rebuild the frontend** after correction. Service names are not guaranteed hostnames; use the actual assigned URLs.
+7. Confirm `https://ACTUAL-API.onrender.com/api/health` returns HTTP 200 with `status: "ok"`, `storage: "memory"`, `database: "not-required"` and `resetsOnRestart: true`.
+8. Open the frontend and run the smoke test below. No seed, Atlas migration, IP allowlisting or database preparation command is required.
 
-A deterministic alternative, if you prefer not to supply tentative URLs, is to create the Free backend manually first with the backend settings below and the frontend origin you intend to use. Obtain its URL, create the static frontend with the actual VITE_API_URL, then replace CLIENT_ORIGIN with the assigned frontend URL and redeploy the backend. The YAML remains the equivalent reviewed configuration.
+Alternative: create the Free backend manually first using the same settings, obtain its URL, create the static frontend with that VITE_API_URL, and finally set backend CLIENT_ORIGIN to the assigned frontend origin. Keep the Blueprint configuration in sync with the actual service names.
 
-### Commands and directories
+## Environment variables
 
-Backend root: `backend`. Build: `npm ci --omit=dev`. Start: `npm start`. Health path: `/api/health`. Node 22. Render supplies PORT; the app listens on `0.0.0.0`.
+Backend runtime:
 
-Frontend root: `frontend`. Build: `npm ci --include=dev && npm run build`. Publish: `dist`. No start command. Rewrite `/*` to `/index.html` with action **Rewrite** (not Redirect). Existing images/static files are served normally. Direct navigation and refresh on `/shop`, `/product/:id`, `/wishlist`, `/cart`, `/checkout`, `/login`, `/register`, `/account`, `/orders/:id` and `/info/about` all use React Router.
+- `DEMO_MODE=true`: selects the database-free store. Required by this deployment; already set in render.yaml.
+- `NODE_ENV=production`: Blueprint value; enables production configuration validation.
+- `JWT_SECRET`: private random secret, at least 32 characters; generated by Render.
+- `CLIENT_ORIGIN`: exact public frontend HTTPS origin. Additional explicitly permitted origins may be comma-separated. CORS rejects other browser origins. Bearer authentication protects account/admin routes independently of CORS.
+- `PORT`: supplied by Render. The server binds `0.0.0.0`; do not pin the Render port to 5000.
+- `DEMO_ADMIN_EMAIL=admin@princenx.demo` and `DEMO_CUSTOMER_EMAIL=customer@princenx.demo`: configurable demo account names.
+- `DEMO_ADMIN_PASSWORD` and `DEMO_CUSTOMER_PASSWORD`: private 12–72 character passwords, generated by Render. Local default passwords are rejected in production. Accounts are hashed and re-created using these credentials at each process startup.
 
-### Required environment variables
-
-Backend:
-
-- `NODE_ENV=production` (Blueprint).
-- `MONGODB_URI`: private Atlas connection URI with database name (required input).
-- `JWT_SECRET`: private random string, at least 32 characters (Blueprint generated).
-- `CLIENT_ORIGIN`: exact public frontend HTTPS origin; optional additional permitted origins separated by commas. No wildcard, slash suffix or localhost origin in production.
-- `PORT`: supplied by Render; do not pin it to a local port.
-- `ALLOW_DEMO_SEED=false` (Blueprint); only set true for a deliberate seed command, never for regular runtime.
+There is **no MONGODB_URI or ALLOW_DEMO_SEED requirement** in memory mode. Normal startup automatically initializes memory before accepting HTTP requests. No disk uploads or real payment credentials are configured.
 
 Frontend build:
 
-- `VITE_API_URL=https://ACTUAL-API.onrender.com/api` (required input). Missing/invalid/local production values deliberately fail the build.
-- `VITE_DEMO_MODE=false` (Blueprint). Mock catalogue fallback is development-only; deployed shopping uses the real REST API.
-- `NODE_VERSION=22` (both services; Blueprint). Package engines and .node-version also select Node 22.
+- `VITE_API_URL=https://ACTUAL-API.onrender.com/api`: public API base, embedded by Vite at build time. Missing, HTTP or localhost production URLs fail the build.
+- `VITE_DEMO_MODE=false`: retained frontend preview flag. It is unrelated to backend DEMO_MODE; leaving it false ensures the storefront uses the actual Express API.
+- `NODE_VERSION=22`: Blueprint selects Node 22 for both services, matching package engines/.node-version.
 
-One-time production seed only: `ALLOW_DEMO_SEED=true`, `NODE_ENV=production`, `MONGODB_URI`, `DEMO_ADMIN_EMAIL`, `DEMO_ADMIN_PASSWORD`, `DEMO_CUSTOMER_EMAIL`, `DEMO_CUSTOMER_PASSWORD`. JWT_SECRET and CLIENT_ORIGIN are not needed for the seed command. Never set MONGODB_URI, JWT_SECRET or account passwords as VITE_* variables: Vite variables are public browser configuration.
+Only public values belong in VITE_* variables. Keep the generated passwords and JWT secret solely on the backend. Keep generated values stable when syncing the Blueprint so known demo credentials continue working across resets.
 
-## 6. Local production verification
+## React Router and assets
+
+The Blueprint rewrites `/*` to `/index.html` with action **rewrite**, not redirect. Existing images/static resources are served as files. Refreshes on category, product, cart, checkout, account, admin and information routes therefore load the SPA.
+
+All existing local product/category photos, pastel promotional assets, logo, styles and stationery animations are unchanged. The art section retains its existing SVG/CSS video fallback. `npm run build` checks referenced assets and verifies all public files are copied unchanged into dist. No video or animation library is downloaded during runtime.
+
+## Local database-free demo
+
+Install Node.js 22. From the application folder, use two PowerShell terminals.
+
+Terminal 1:
+
+```powershell
+cd backend
+npm.cmd ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Edit .env to set a random JWT_SECRET. The following sets it for this session:
+$env:JWT_SECRET = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+$env:DEMO_MODE = 'true'
+$env:NODE_ENV = 'development'
+npm.cmd start
+```
+
+Local development defaults: `admin@princenx.demo` / `customer@princenx.demo`, both with `PrinceDemo123!`, unless explicit demo credentials are set. These defaults are for local use only. The production Blueprint generates private passwords.
+
+Terminal 2:
 
 ```powershell
 cd frontend
-npm ci
-npm test
-$env:VITE_API_URL = 'https://ACTUAL-API.onrender.com/api'
-$env:VITE_DEMO_MODE = 'false'
-npm run build
-Remove-Item Env:VITE_API_URL,Env:VITE_DEMO_MODE
-cd ..\backend
-npm ci
-npm test
-npm run check:assets
+npm.cmd ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd run dev
 ```
 
-Backend tests use an isolated real MongoDB process; the first test run may download an official MongoDB binary. They do not connect to Atlas or modify your existing database. Tests cover login/roles, product APIs, pagination, cart totals/persistence, checkout idempotency, demo payment failure/cancel/retry/success, COD, admin transitions, catalogue collections, health/CORS and production seed preservation.
+Visit http://localhost:5173. The example frontend uses Vite's local `/api` proxy to port 5000. The example backend CORS permits both local Vite hostnames. If an older backend .env contains a MongoDB URI, DEMO_MODE=true ignores it and leaves the old database untouched.
 
-For local Vite development, leave VITE_API_URL empty to proxy `/api` to the local backend on port 5000, or set an explicit local URL in your private frontend .env. Production builds have no localhost API fallback. Set a random JWT_SECRET in backend .env before local startup and enable ALLOW_DEMO_SEED only when using local seed/demo helpers.
+## Verification commands
 
-## 7. Hosted smoke test
+```powershell
+# From prince-nx/backend: no MongoDB or download required for these tests.
+npm.cmd test
+# From prince-nx/frontend:
+npm.cmd test
+$env:VITE_API_URL = 'https://YOUR-ACTUAL-API.onrender.com/api'
+$env:VITE_DEMO_MODE = 'false'
+npm.cmd run build
+Remove-Item Env:VITE_API_URL,Env:VITE_DEMO_MODE
+```
 
-1. Wake the backend health URL before the client presentation; wait for database-connected status. Open the frontend in a fresh browser session.
-2. Check logo, promotional photographs, category photos, product gallery and both animation types. The art section is the existing SVG/CSS video fallback; no video file or player dependency is missing.
-3. Refresh a category page, product detail, account and information URL directly. Each must load the SPA, not Render's 404 page.
-4. Sign in using the private demo customer account. Save a wishlist item, add a variant/quantity, change cart quantity and verify totals.
-5. Checkout with fictitious details. Demo UPI/Card must show the no-money notice. Simulate failure, cancellation and successful retry against the same order. Confirm a SIM- transaction ID and paymentMode=demo in order history. COD must remain payment pending.
-6. Reload the page, then redeploy/restart the backend and verify the order still exists in Atlas. This proves persistence outside Render's ephemeral filesystem.
-7. Sign into the separate admin area and verify live counts, order search and valid status updates. Do not publish admin credentials in the repository or public demo copy.
-8. Verify the frontend is the only allowed browser origin and review both service logs for database/CORS errors.
+Default backend tests exercise the actual memory implementation and an isolated production server with MONGODB_URI unset: automatic catalogue/accounts, pagination/search/filters, registration, role protection, profile, wishlist, cart/totals, idempotent checkout, failed/cancelled/successful simulated payments, COD, stock restoration, admin CRUD/settings/live totals, data reset, CORS and health.
 
-## Limits and remaining external setup
+## Hosted smoke test
 
-- No usable GitHub remote, Atlas credentials or real Render URLs were provided during preparation. The frontend had an empty nested Git repository with a placeholder remote; its metadata was preserved in the ignored .deployment-git-backups/frontend.git directory so the application repository can include both services. The code is prepared, but pushing, Atlas migration/seeding, service creation and hosted smoke tests require those account-specific values and have not been performed.
-- Free Render web services sleep after inactivity and can take about a minute to wake; cold-start HTML/503 responses may temporarily show the existing API error state. They have ephemeral filesystems and no shell, one-off jobs or pre-deploy commands. Seed Atlas locally, and never run mongodb-memory-server or store orders/uploads on the Render filesystem. Free-tier availability and usage quotas depend on your current account.
-- All existing photos and colours are preserved. Public demo photos are illustrative; source/rights notes remain under frontend/public/promo and tools. Review those rights notes and sample owner-review policies before broader public commercial use.
-- This is a client demo: checkout remains simulated, with the existing conditional stock writes and in-process checkout lock. Multi-document inventory/order updates are not crash-atomic; they are not a production payment/inventory system. No new real gateway or money collection was introduced.
+1. Open the backend health URL and wait for memory-ready status before the presentation. Free web services can sleep when idle and take time to wake.
+2. Check the homepage, category grid, local images and animations. Open a product page and refresh the URL to check the SPA rewrite.
+3. Sign in with the generated customer credentials. Add a product/variant, change cart quantity, save a wishlist entry and checkout with fictitious delivery details.
+4. Demo UPI/Card must show “No money will be charged”. Simulate failed/cancelled payment, retry the same order, then simulate success. Confirm a SIM- transaction ID and paymentMode=demo. COD must stay payment pending.
+5. In the separate admin panel, check live totals, search/update orders, edit/archive products and add a banner/coupon. Changes should appear while that same backend process runs.
+6. Restart/redeploy the backend and confirm original sample data reloads and prior orders/edits disappear. Sign in again and reload stale product links/cart screens as necessary. Resetting is intentional for this database-free demo.
 
-References: [Render Blueprint specification](https://render.com/docs/blueprint-spec), [Render static SPA rewrites](https://render.com/docs/redirects-rewrites), [Render Free limits](https://render.com/docs/free), [Render outbound addresses](https://render.com/docs/outbound-ip-addresses), [Atlas Network Access](https://www.mongodb.com/docs/atlas/security/ip-access-list/), [MongoDB restore](https://www.mongodb.com/docs/database-tools/mongorestore/).
+## Optional legacy MongoDB development
 
+The existing `local-demo.js` and `demo-db.js` entry points are retained. `local-demo.js` now starts memory when DEMO_MODE=true; its old MongoDB implementation is loaded only with DEMO_MODE=false. To use the old persisted local demo, set NODE_ENV=development, DEMO_MODE=false, a local MONGODB_URI and ALLOW_DEMO_SEED=true, then `npm run dev:demo`. `npm run demo:db` remains the standalone local MongoDB helper for that optional mode. Memory exists only inside one API process: running demo:db separately cannot share its memory with the server.
 
-## Preparation verification (2026-12-03)
+Optional `npm run test:mongodb` runs the retained MongoDB regression tests and may download the MongoDB test binary. It is not part of database-free deployment or the default backend test command. No existing local MongoDB data is deleted or migrated.
 
-- Render Blueprint passed Render's official JSON Schema.
-- Frontend production build passed with an explicit HTTPS deployment API base; the exact assigned backend URL is still required before deployment.
-- Frontend API configuration test and nine backend tests passed, including a child process running the actual production entrypoint on an environment-selected port.
-- All 67 raster images decoded successfully. All 70 files under frontend/public were copied unchanged into dist. Thirty seed products and the existing local database's thirty products have valid local image references.
-- Application Git candidate audit passed for 141 files. It excludes actual environment files, local database files, dependencies, output and the preserved nested-Git backup while retaining all public assets and both .env.example files. The backend also imported successfully after a clean production-only npm ci installation in a temporary directory.
-- Atlas connectivity and the hosted Render SPA/deep links cannot be certified until the real account-specific environment values and services exist. Use the hosted smoke test above after deployment.
+## Deployment limits and external setup
 
+No Render services or actual GitHub remote have been created by this file update. Supply a real repository and the actual Render API/frontend URLs. No Atlas account or other database is needed.
+
+Use one backend instance. All visitors share that process's sample store; it has no durable storage or synchronization across instances. Restarts and free-tier spin-down can reset all demo changes. No real payments are possible: only the existing simulated UPI/Card outcomes and COD are implemented. This is a client demo, not a durable production commerce system.
+
+## Verification of database-free preparation (2026-12-06)
+
+The frontend production build and configuration test passed. Eight backend tests passed against the actual JavaScript memory implementation, including a production server child process and reset behaviour. All 70 public assets were copied unchanged into the build. A clean production-only backend installation was also checked with no MongoDB helper or URI. No frontend component, stylesheet, image or animation was changed for this update.
+
+Hosting references: [Render Free services](https://render.com/docs/free) and [Blueprint schema](https://render.com/schema/render.yaml.json). Free-tier availability/usage limits remain subject to your Render account.

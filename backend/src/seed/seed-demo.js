@@ -5,7 +5,7 @@ import {products,categories} from './data.js';
 export function assertDemoSeedEnabled(){
   if(process.env.ALLOW_DEMO_SEED!=='true')throw new Error('Seeding requires explicit ALLOW_DEMO_SEED=true for this command.');
 }
-function demoAccounts(){
+export function demoAccounts(){
   const production=process.env.NODE_ENV==='production';
   return [['ADMIN','Demo Admin','admin','admin@princenx.demo'],['CUSTOMER','Demo Customer','customer','customer@princenx.demo']].map(([key,name,role,localEmail])=>{
     const email=process.env[`DEMO_${key}_EMAIL`]||(production?'':localEmail);
@@ -31,3 +31,4 @@ export async function seedDemo(){
   await Setting.updateOne({kind:'coupon',name:'WELCOME10'},{$setOnInsert:{value:'10',active:true}},{upsert:true,timestamps:false});
   console.log(`Demo seed complete. ${await Product.countDocuments({archived:false})} active products. Existing records preserved.`);
 }
+

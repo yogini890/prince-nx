@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import {z} from 'zod';
 import mongoose from 'mongoose';
-import {Product,User,Cart,Wishlist,Order,Setting} from './models/index.js';
+import {Product,User,Cart,Wishlist,Order,Setting,storageKind,isStorageReady} from './models/index.js';
 import {totals,transitions} from './controllers/commerce.js';
 export const app=express();
 // Render's edge proxy provides the client IP used by the authentication limiter.
@@ -26,6 +26,7 @@ async function protect(req,res,next){try{req.user=jwt.verify((req.headers.author
 const admin=(req,res,next)=>req.user.role==='admin'?next():res.status(403).json({message:'Admin access required'});
 const publicUser=u=>({id:u.id,name:u.name,email:u.email,role:u.role,addresses:u.addresses});
 app.get('/api/health', async (req, res) => {
+  if(storageKind==='memory')return res.status(isStorageReady()?200:503).json({status:isStorageReady()?'ok':'unavailable',storage:'memory',database:'not-required',resetsOnRestart:true});
   try {
     if (mongoose.connection.readyState !== 1) throw new Error('MongoDB disconnected');
     await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 2000 });
@@ -64,6 +65,7 @@ app.get('/api/admin/settings',wrap(async(req,res)=>res.json(await Setting.find()
 app.post('/api/admin/settings',wrap(async(req,res)=>res.json(await Setting.create(z.object({kind:z.enum(['category','brand','banner','coupon']),name:z.string().min(1),value:z.string(),active:z.boolean()}).parse(req.body)))));
 app.delete('/api/admin/settings/:id',wrap(async(req,res)=>{await Setting.findByIdAndDelete(req.params.id);res.json({ok:true})}));
 app.use((err,req,res,next)=>res.status(err.code===11000?409:err.name==='ZodError'?400:err.name==='CastError'?400:err.status||500).json({message:err.code===11000?'Already exists. Refresh and try again.':err.name==='ZodError'?err.issues.map(i=>i.message).join(', '):err.status?err.message:'Unable to complete request'}));
+
 
 
 
